@@ -1,0 +1,975 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>智慧乡村基建与农业物联网监测系统</title>
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    --bg: #f4f8f2;
+    --panel-bg: rgba(255, 255, 255, 0.88);
+    --border: rgba(160, 200, 150, 0.35);
+    --green: #4caf50;
+    --green-dark: #388e3c;
+    --gold: #b8942e;
+    --sky: #4a90c4;
+    --amber: #e88820;
+    --text: #2d3a2d;
+    --text-dim: #7a907a;
+    --card-bg: rgba(240, 248, 238, 0.75);
+    --shadow: 0 1px 4px rgba(0,0,0,0.06);
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Microsoft YaHei', 'PingFang SC', sans-serif;
+    overflow-x: hidden;
+    height: 100vh;
+  }
+
+  /* Subtle static field grid */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background:
+      linear-gradient(rgba(160,200,150,0.12) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(160,200,150,0.12) 1px, transparent 1px);
+    background-size: 56px 56px;
+    pointer-events: none; z-index: 0;
+  }
+  /* Soft hill silhouette */
+  body::after {
+    content: '';
+    position: fixed; bottom: 0; left: 0; right: 0; height: 70px;
+    background:
+      linear-gradient(175deg, transparent 40%, rgba(180,210,170,0.3) 42%, rgba(200,225,190,0.35) 60%, transparent 62%),
+      linear-gradient(188deg, transparent 55%, rgba(170,200,160,0.25) 57%, rgba(190,215,180,0.3) 72%, transparent 74%);
+    pointer-events: none; z-index: 0;
+  }
+
+  .dashboard {
+    position: relative; z-index: 1;
+    display: flex; flex-direction: column;
+    height: 100vh; padding: 5px 14px 8px;
+  }
+
+  /* ── HEADER ── */
+  .header {
+    text-align: center; padding: 7px 0 3px;
+    border-bottom: 2px solid rgba(150,190,130,0.3); position: relative;
+  }
+  .header h1 {
+    font-family: 'Orbitron','Microsoft YaHei',sans-serif;
+    font-size: 1.8rem; font-weight: 900; letter-spacing: 3px;
+    background: linear-gradient(90deg, #388e3c 0%, #4caf50 35%, #66bb6a 50%, #388e3c 100%);
+    background-size: 200% 100%;
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    animation: shimmer 3.5s ease-in-out infinite; margin-bottom: 0;
+  }
+  @keyframes shimmer {
+    0%,100% { background-position: 0 0; }
+    50% { background-position: 200% 0; }
+  }
+  .header .subtitle {
+    font-size: 0.68rem; color: rgba(80,130,80,0.55);
+    letter-spacing: 4px; font-family: 'Orbitron',monospace;
+  }
+  .header .season-tag {
+    position: absolute; right: 18px; top: 50%; transform: translateY(-50%);
+    display: flex; align-items: center; gap: 6px;
+    padding: 4px 12px; border-radius: 14px;
+    background: rgba(76,175,80,0.08); border: 1px solid rgba(76,175,80,0.25);
+    font-size: 0.68rem; color: var(--green-dark);
+    font-family: 'Orbitron',monospace; letter-spacing: 1px;
+    white-space: nowrap;
+  }
+  .season-dot {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: var(--green); box-shadow: 0 0 6px var(--green);
+    animation: pulse 2s ease-in-out infinite;
+  }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.35} }
+  .header::after {
+    content: ''; position: absolute; bottom: -1px; left: 8%; width: 84%; height: 2px;
+    background: linear-gradient(90deg,transparent,var(--green),var(--green-dark),var(--green),transparent);
+  }
+
+  /* ── MAIN ── */
+  .main {
+    flex: 1; display: flex; gap: 10px; margin-top: 7px; min-height: 0;
+  }
+
+  .panel {
+    background: var(--panel-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px; padding: 10px;
+    display: flex; flex-direction: column; position: relative;
+    box-shadow: var(--shadow);
+  }
+  .panel::before {
+    content: ''; position: absolute; top: -1px; left: 20px; right: 20px; height: 1px;
+    background: linear-gradient(90deg,transparent,rgba(76,175,80,0.3),transparent);
+  }
+  .panel-title {
+    font-family: 'Orbitron',sans-serif; font-size: 0.8rem; font-weight: 700;
+    color: var(--green-dark); letter-spacing: 1.2px; margin-bottom: 5px; padding-bottom: 5px;
+    border-bottom: 1px dashed rgba(130,190,120,0.25);
+    display: flex; align-items: center; gap: 6px;
+  }
+  .panel-title::before {
+    content: '●'; font-size: 0.45rem; color: var(--green);
+    animation: pulse 2s ease-in-out infinite;
+  }
+  .chart-container { flex: 1; min-height: 0; }
+
+  .left-panel { flex: 2.6; }
+  .center-panel { flex: 1.7; min-width: 245px; overflow-y: auto; }
+  .right-panel { flex: 2.6; }
+
+  /* ── SECTION HEADER ── */
+  .section-label {
+    font-size: 0.6rem; color: var(--text-dim); letter-spacing: 2px;
+    font-family: 'Orbitron',monospace; margin: 8px 0 5px;
+    padding-bottom: 3px; border-bottom: 1px solid rgba(150,190,140,0.2);
+  }
+  .section-label:first-child { margin-top: 0; }
+
+  /* ── GAUGES ── */
+  .gauge-row { display: flex; gap: 6px; margin-bottom: 6px; }
+  .gauge-box {
+    flex: 1; height: 100px;
+    background: var(--card-bg); border-radius: 6px;
+    border: 1px solid var(--border);
+  }
+
+  /* ── ENV CARDS ── */
+  .env-cards {
+    display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 5px; margin-bottom: 6px;
+  }
+  .env-card {
+    background: var(--card-bg); border-radius: 5px;
+    padding: 5px 6px; text-align: center;
+    border: 1px solid rgba(150,200,140,0.2);
+    transition: border-color 0.3s;
+  }
+  .env-card:hover { border-color: rgba(76,175,80,0.35); }
+  .env-card .env-label {
+    font-size: 0.55rem; color: var(--text-dim); letter-spacing: 0.8px;
+    font-family: 'Orbitron',monospace; margin-bottom: 1px;
+  }
+  .env-card .env-value {
+    font-size: 0.9rem; font-weight: 700; color: var(--green-dark);
+    font-family: 'Orbitron',monospace;
+  }
+  .env-card .env-unit { font-size: 0.52rem; color: var(--text-dim); }
+
+  /* ── SOIL SENSORS ── */
+  .soil-strip { display: flex; flex-direction: column; gap: 4px; margin-bottom: 6px; }
+  .soil-row {
+    display: flex; align-items: center; gap: 5px;
+    padding: 4px 7px; background: var(--card-bg); border-radius: 4px;
+    border-left: 2px solid var(--green); font-size: 0.62rem;
+  }
+  .soil-row .soil-zone {
+    color: var(--green-dark); font-weight: 700; min-width: 48px;
+    font-family: 'Orbitron',monospace; font-size: 0.58rem;
+  }
+  .soil-row .soil-data { color: var(--text); display: flex; gap: 10px; flex: 1; }
+  .soil-row .soil-data span { white-space: nowrap; }
+  .soil-val { color: var(--green-dark); font-weight: 600; }
+
+  /* ── FACILITY CARDS ── */
+  .facility-row { display: flex; flex-direction: column; gap: 4px; margin-bottom: 6px; }
+  .facility-item {
+    display: flex; align-items: center; gap: 6px;
+    padding: 5px 8px; background: var(--card-bg); border-radius: 4px;
+    font-size: 0.62rem;
+  }
+  .facility-dot {
+    width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0;
+  }
+  .facility-dot.running { background: var(--green); box-shadow: 0 0 5px var(--green); }
+  .facility-dot.standby { background: #aaa; }
+  .facility-dot.warn { background: var(--amber); box-shadow: 0 0 5px var(--amber); }
+  .facility-name { color: var(--text-dim); min-width: 55px; font-size: 0.6rem; }
+  .facility-val { color: var(--text); font-weight: 600; }
+
+  /* ── CONTROLS ── */
+  .control-group { margin-bottom: 8px; }
+  .control-group label {
+    display: block; font-size: 0.6rem; color: var(--text-dim);
+    margin-bottom: 3px; letter-spacing: 0.8px; font-family: 'Orbitron',monospace;
+  }
+  .mode-select {
+    width: 100%; padding: 6px 8px;
+    background: #fff; color: var(--green-dark);
+    border: 1px solid rgba(150,200,140,0.5); border-radius: 4px;
+    font-size: 0.7rem; cursor: pointer; outline: none;
+    font-family: 'Microsoft YaHei',sans-serif;
+  }
+  .mode-select:focus { border-color: var(--green); box-shadow: 0 0 6px rgba(76,175,80,0.2); }
+  .mode-select option { background: #fff; color: var(--text); }
+
+  .slider-row { display: flex; align-items: center; gap: 5px; margin-top: 2px; }
+  .slider-row input[type=range] {
+    flex: 1; -webkit-appearance: none; height: 4px;
+    background: linear-gradient(90deg, var(--sky), var(--green));
+    border-radius: 2px; outline: none;
+  }
+  .slider-row input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 14px; height: 14px;
+    border-radius: 50%; background: var(--green);
+    border: 2px solid #fff; cursor: pointer;
+    box-shadow: 0 0 6px rgba(76,175,80,0.4);
+  }
+  .slider-val {
+    width: 30px; text-align: center; font-size: 0.65rem;
+    color: var(--green-dark); font-family: 'Orbitron',monospace;
+  }
+
+  .btn {
+    display: block; width: 100%; padding: 7px;
+    border: 1px solid; border-radius: 4px;
+    font-size: 0.7rem; font-weight: 700; cursor: pointer;
+    letter-spacing: 1px; transition: all 0.25s;
+    font-family: 'Microsoft YaHei',sans-serif;
+  }
+  .btn-danger {
+    background: rgba(220,80,60,0.08); color: #d9534f;
+    border-color: rgba(220,80,60,0.3);
+    animation: dangerPulse 2.5s ease-in-out infinite;
+  }
+  .btn-danger:hover {
+    background: rgba(220,80,60,0.18); box-shadow: 0 0 14px rgba(200,60,30,0.2);
+  }
+  .btn-danger.active { background: rgba(230,130,40,0.18); color: var(--amber); border-color: var(--amber); animation: none; }
+  @keyframes dangerPulse {
+    0%,100% { box-shadow: 0 0 4px rgba(200,60,40,0.12); }
+    50% { box-shadow: 0 0 12px rgba(200,60,40,0.35); }
+  }
+  .btn-normal {
+    background: rgba(76,175,80,0.08); color: var(--green-dark);
+    border-color: rgba(76,175,80,0.3); margin-top: 4px;
+  }
+  .btn-normal:hover { background: rgba(76,175,80,0.16); box-shadow: 0 0 10px rgba(76,175,80,0.2); }
+
+  .mode-indicator {
+    text-align: center; padding: 4px; margin-top: 5px;
+    border-radius: 4px; font-size: 0.6rem; letter-spacing: 1px;
+    font-family: 'Orbitron',monospace;
+    border: 1px solid rgba(150,200,140,0.3); color: var(--green-dark);
+    transition: all 0.3s;
+  }
+  .mode-indicator.infra { color: var(--gold); border-color: rgba(180,150,60,0.35); }
+
+  .return-status {
+    text-align: center; margin-top: 3px; font-size: 0.58rem;
+    color: #d9534f; font-family: 'Orbitron',monospace;
+    min-height: 14px; letter-spacing: 0.8px;
+  }
+
+  /* ── BOTTOM ── */
+  .bottom-panel { margin-top: 7px; padding-bottom: 5px; }
+  .alert-stats {
+    display: flex; gap: 12px; margin-bottom: 5px; align-items: center;
+  }
+  .stat-item {
+    display: flex; align-items: center; gap: 5px;
+    font-size: 0.65rem; font-family: 'Orbitron',monospace; letter-spacing: 1px;
+  }
+  .stat-dot { width: 7px; height: 7px; border-radius: 50%; }
+  .stat-num { font-size: 1rem; font-weight: 900; font-family: 'Orbitron',monospace; }
+  .stat-sep { color: rgba(150,190,140,0.35); }
+
+  .alert-list {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+  }
+  .alert-item {
+    display: flex; align-items: center; gap: 7px;
+    padding: 7px 9px; border-radius: 5px;
+    background: var(--card-bg); border-left: 3px solid;
+    font-size: 0.72rem; cursor: pointer;
+    transition: transform 0.2s, box-shadow 0.2s, opacity 0.3s;
+  }
+  .alert-item:hover {
+    transform: translateX(3px);
+    box-shadow: 0 0 14px rgba(76,175,80,0.12);
+  }
+  .alert-item.safe     { border-color: var(--green); }
+  .alert-item.warning  { border-color: var(--amber); animation: warnGlow 2.5s ease-in-out infinite; }
+  .alert-item.info     { border-color: var(--sky); }
+  .alert-item.resolved {
+    border-color: #aaa !important; opacity: 0.55; animation: none !important;
+  }
+  @keyframes warnGlow {
+    0%,100% { box-shadow: 0 0 3px rgba(230,136,32,0.15); }
+    50% { box-shadow: 0 0 10px rgba(230,136,32,0.4); }
+  }
+  .alert-badge {
+    display: inline-block; padding: 1px 7px; border-radius: 3px;
+    font-size: 0.58rem; font-weight: 700; letter-spacing: 0.8px;
+    white-space: nowrap; font-family: 'Orbitron',monospace;
+  }
+  .alert-item.safe .alert-badge     { background: rgba(76,175,80,0.15); color: var(--green-dark); }
+  .alert-item.warning .alert-badge  { background: rgba(230,136,32,0.15); color: var(--amber); }
+  .alert-item.info .alert-badge     { background: rgba(74,144,196,0.15); color: var(--sky); }
+
+  /* ── STATUS BAR ── */
+  .status-bar {
+    display: flex; justify-content: space-between; margin-top: 5px; padding-top: 5px;
+    font-size: 0.58rem; color: rgba(100,140,100,0.4);
+    font-family: 'Orbitron',monospace; letter-spacing: 0.8px;
+    border-top: 1px solid rgba(150,190,140,0.15);
+  }
+
+  /* ── MODAL ── */
+  .modal-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.35);
+    z-index: 1000; display: flex; align-items: center; justify-content: center;
+    backdrop-filter: blur(3px); animation: fadeIn 0.25s ease-out;
+  }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+  .modal {
+    background: #fff;
+    border: 1px solid rgba(150,200,140,0.4); border-radius: 10px;
+    width: 500px; max-width: 92vw; padding: 0;
+    box-shadow: 0 8px 40px rgba(0,0,0,0.15), 0 0 80px rgba(76,175,80,0.08);
+    animation: modalIn 0.3s ease-out;
+  }
+  @keyframes modalIn {
+    from { transform: translateY(-30px) scale(0.95); opacity: 0; }
+    to   { transform: translateY(0) scale(1); opacity: 1; }
+  }
+  .modal-header {
+    padding: 13px 18px; border-bottom: 1px solid rgba(150,200,140,0.2);
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .modal-header h3 {
+    font-family: 'Orbitron',sans-serif; font-size: 0.85rem;
+    color: var(--green-dark); letter-spacing: 1.5px;
+  }
+  .modal-close {
+    background: none; border: 1px solid rgba(0,0,0,0.12);
+    color: #999; font-size: 1rem; cursor: pointer;
+    width: 26px; height: 26px; border-radius: 50%; line-height: 24px;
+    text-align: center; transition: all 0.2s;
+  }
+  .modal-close:hover { color: #333; border-color: #666; }
+  .modal-body { padding: 15px 18px; }
+  .modal-body .diag-row {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 8px 0; border-bottom: 1px solid rgba(0,0,0,0.05);
+    font-size: 0.75rem;
+  }
+  .diag-label { color: var(--text-dim); font-size: 0.66rem; letter-spacing: 0.8px; }
+  .diag-value { color: var(--text); font-weight: 600; text-align: right; }
+  .diag-value.highlight { color: var(--green-dark); font-size: 1rem; }
+  .modal-body .diag-text {
+    margin-top: 9px; padding: 9px; background: rgba(240,248,238,0.7);
+    border-radius: 5px; font-size: 0.72rem; line-height: 1.6; color: #5a6a5a;
+    border-left: 2px solid rgba(76,175,80,0.3);
+  }
+  .modal-footer {
+    padding: 11px 18px; border-top: 1px solid rgba(0,0,0,0.06);
+    display: flex; gap: 8px; justify-content: flex-end;
+  }
+  .modal-footer button {
+    padding: 6px 18px; border-radius: 4px; font-size: 0.72rem;
+    font-weight: 700; cursor: pointer; letter-spacing: 0.8px;
+    transition: all 0.2s; font-family: 'Microsoft YaHei',sans-serif;
+  }
+  .btn-resolve {
+    background: rgba(76,175,80,0.1); color: var(--green-dark);
+    border: 1px solid rgba(76,175,80,0.3);
+  }
+  .btn-resolve:hover { background: rgba(76,175,80,0.2); box-shadow: 0 0 10px rgba(76,175,80,0.2); }
+  .btn-cancel {
+    background: #f5f5f5; color: #888;
+    border: 1px solid rgba(0,0,0,0.1);
+  }
+  .btn-cancel:hover { background: #eee; color: #555; }
+</style>
+</head>
+<body>
+
+<div class="dashboard">
+  <!-- ════ HEADER ════ -->
+  <div class="header">
+    <h1>智慧乡村基建与农业物联网监测系统</h1>
+    <div class="subtitle">RURAL INFRASTRUCTURE & AGRICULTURE IoT MONITORING SYSTEM</div>
+    <div class="season-tag">
+      <span class="season-dot"></span>
+      <span id="season-text">夏收夏种 · 小麦/水稻</span>
+    </div>
+  </div>
+
+  <!-- ════ MAIN ROW ════ -->
+  <div class="main">
+    <!-- LEFT: Trajectory with landmarks -->
+    <div class="panel left-panel">
+      <div class="panel-title">无人机低空巡检轨迹与乡村地标 / Patrol & Landmarks</div>
+      <div id="trajectory-chart" class="chart-container"></div>
+    </div>
+
+    <!-- CENTER: Telemetry + Sensors + Controls -->
+    <div class="panel center-panel">
+      <div class="panel-title">感知遥测与指控 / Sensing & C2</div>
+
+      <!-- Gauges -->
+      <div class="gauge-row">
+        <div class="gauge-box" id="gauge-battery"></div>
+        <div class="gauge-box" id="gauge-altitude"></div>
+      </div>
+
+      <!-- Environment -->
+      <div class="section-label">◆ 机载环境 / ONBOARD ENV</div>
+      <div class="env-cards">
+        <div class="env-card">
+          <div class="env-label">飞行速度</div><div class="env-value" id="env-speed">--</div><div class="env-unit">m/s</div>
+        </div>
+        <div class="env-card">
+          <div class="env-label">风速</div><div class="env-value" id="env-wind">--</div><div class="env-unit">m/s</div>
+        </div>
+        <div class="env-card">
+          <div class="env-label">气温</div><div class="env-value" id="env-temp">--</div><div class="env-unit">°C</div>
+        </div>
+        <div class="env-card">
+          <div class="env-label">湿度</div><div class="env-value" id="env-humid">--</div><div class="env-unit">%RH</div>
+        </div>
+        <div class="env-card">
+          <div class="env-label">NDVI</div><div class="env-value" id="env-ndvi">--</div><div class="env-unit">指数</div>
+        </div>
+        <div class="env-card">
+          <div class="env-label">覆盖率</div><div class="env-value" id="env-cover">--</div><div class="env-unit">%</div>
+        </div>
+      </div>
+
+      <!-- Soil Sensors -->
+      <div class="section-label">◆ 土壤传感 / SOIL SENSORS</div>
+      <div class="soil-strip" id="soil-strip"></div>
+
+      <!-- Facility Status -->
+      <div class="section-label">◆ 设施状态 / FACILITIES</div>
+      <div class="facility-row" id="facility-row"></div>
+
+      <!-- Controls -->
+      <div class="section-label">◆ 指令控制 / COMMAND</div>
+      <div class="control-group">
+        <label>巡检模式</label>
+        <select class="mode-select" id="mode-select">
+          <option value="agriculture">A. 农情精细化监测</option>
+          <option value="infrastructure">B. 乡村基建安全排查</option>
+        </select>
+      </div>
+      <div class="control-group">
+        <label>通信功率权重</label>
+        <div class="slider-row">
+          <span style="color:var(--text-dim);font-size:0.55rem;">低</span>
+          <input type="range" id="comm-weight" min="0.1" max="0.9" step="0.05" value="0.5">
+          <span style="color:var(--text-dim);font-size:0.55rem;">高</span>
+          <span class="slider-val" id="comm-weight-val">0.50</span>
+        </div>
+      </div>
+      <div class="control-group">
+        <label>感知波束权重</label>
+        <div class="slider-row">
+          <span style="color:var(--text-dim);font-size:0.55rem;">低</span>
+          <input type="range" id="sensing-weight" min="0.1" max="0.9" step="0.05" value="0.5">
+          <span style="color:var(--text-dim);font-size:0.55rem;">高</span>
+          <span class="slider-val" id="sensing-weight-val">0.50</span>
+        </div>
+      </div>
+      <div class="control-group">
+        <button class="btn btn-danger" id="btn-emergency" onclick="toggleEmergency()">⚠ 一键紧急返航</button>
+        <button class="btn btn-normal" id="btn-resume" onclick="resumeNormal()" style="display:none;">▶ 恢复正常巡检</button>
+      </div>
+      <div class="mode-indicator" id="mode-indicator">当前: 农情精细化监测</div>
+      <div class="return-status" id="return-status"></div>
+    </div>
+
+    <!-- RIGHT: Convergence -->
+    <div class="panel right-panel">
+      <div class="panel-title">通感性能收敛 / ISAC Performance Convergence</div>
+      <div id="convergence-chart" class="chart-container"></div>
+    </div>
+  </div>
+
+  <!-- ════ BOTTOM ════ -->
+  <div class="panel bottom-panel">
+    <div class="panel-title" style="justify-content:space-between;">
+      <span>乡村基建与农情感知预警</span>
+      <span style="font-size:0.5rem;color:var(--text-dim);font-weight:400;letter-spacing:0;">点击卡片查看诊断详情</span>
+    </div>
+    <div class="alert-stats">
+      <div class="stat-item">
+        <span class="stat-dot" style="background:var(--amber);box-shadow:0 0 5px var(--amber);"></span>
+        <span style="color:var(--amber);">预警</span>
+        <span class="stat-num" id="stat-warning" style="color:var(--amber);">0</span>
+      </div>
+      <span class="stat-sep">|</span>
+      <div class="stat-item">
+        <span class="stat-dot" style="background:var(--sky);box-shadow:0 0 5px var(--sky);"></span>
+        <span style="color:var(--sky);">提示</span>
+        <span class="stat-num" id="stat-info" style="color:var(--sky);">0</span>
+      </div>
+      <span class="stat-sep">|</span>
+      <div class="stat-item">
+        <span class="stat-dot" style="background:var(--green);box-shadow:0 0 5px var(--green);"></span>
+        <span style="color:var(--green);">正常</span>
+        <span class="stat-num" id="stat-safe" style="color:var(--green);">0</span>
+      </div>
+      <span class="stat-sep">|</span>
+      <div class="stat-item">
+        <span class="stat-dot" style="background:#777;"></span>
+        <span style="color:#888;">已处理</span>
+        <span class="stat-num" id="stat-resolved" style="color:#888;">0</span>
+      </div>
+    </div>
+    <div id="alert-container" class="alert-list"></div>
+    <div class="status-bar">
+      <span id="sys-time">SYSTEM TIME: --:--:--</span>
+      <span id="sys-mode">MODE: AGRICULTURE</span>
+      <span style="color:var(--green-dark);">● UAV-ISAC ONLINE</span>
+      <span>REFRESH 2s</span>
+      <span>v3.0 RURAL</span>
+    </div>
+  </div>
+</div>
+
+<!-- ════ MODAL ════ -->
+<div class="modal-overlay" id="modal-overlay" style="display:none;">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="modal-title">事件诊断详情</h3>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body" id="modal-body"></div>
+    <div class="modal-footer">
+      <button class="btn-cancel" onclick="closeModal()">关 闭</button>
+      <button class="btn-resolve" id="btn-resolve-alert" onclick="resolveAlert()">标记为已处理</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ══════════════════════════════════════════════════════════════════════
+//  GLOBAL STATE
+// ══════════════════════════════════════════════════════════════════════
+let currentMode = 'agriculture';
+let emergencyReturn = false;
+let commWeight = 0.5;
+let sensingWeight = 0.5;
+let resolvedAlerts = {};
+let currentModalAlertId = null;
+let currentModalMessage = '';
+
+const C = {
+  green: '#4caf50', greenDark: '#388e3c', gold: '#b8942e', sky: '#4a90c4', amber: '#e88820',
+  text: '#2d3a2d', dim: '#7a907a', red: '#d9534f',
+  panelBg: 'rgba(255,255,255,0.92)', border: 'rgba(150,200,140,0.3)',
+};
+
+// ══════════════════════════════════════════════════════════════════════
+//  ECHARTS: Trajectory
+// ══════════════════════════════════════════════════════════════════════
+const trajChart = echarts.init(document.getElementById('trajectory-chart'));
+trajChart.setOption({
+  backgroundColor: 'transparent',
+  tooltip: {
+    trigger: 'item',
+    backgroundColor: 'rgba(255,255,255,0.96)',
+    borderColor: 'rgba(76,175,80,0.35)',
+    textStyle: { color: '#2d3a2d', fontSize: 11 },
+    formatter: function(p) {
+      if (p.seriesType === 'scatter' && p.seriesName === '无人机当前位置') {
+        return '<strong style="color:#e8943a">◆ 无人机当前位置</strong><br/>经度: '+p.data[0]+'<br/>纬度: '+p.data[1];
+      }
+      if (p.seriesType === 'scatter' && p.seriesName === '乡村地标') {
+        return '<strong style="color:'+C.gold+'">📍 '+p.data[2]+'</strong><br/>经度: '+p.data[0]+'<br/>纬度: '+p.data[1];
+      }
+      if (p.seriesType === 'scatter' && p.seriesName === '航点') {
+        return '航点<br/>经度: '+p.data[0]+'<br/>纬度: '+p.data[1];
+      }
+      return '';
+    },
+  },
+  grid: { left: 48, right: 18, top: 18, bottom: 32 },
+  xAxis: {
+    type: 'value', name: '经度 / Longitude',
+    nameTextStyle: { color: C.dim, fontSize: 10 },
+    axisLine: { lineStyle: { color: 'rgba(130,175,110,0.18)' } },
+    axisTick: { show: false },
+    splitLine: { lineStyle: { color: 'rgba(130,175,110,0.05)' } },
+    axisLabel: { color: C.dim, fontSize: 9 },
+  },
+  yAxis: {
+    type: 'value', name: '纬度 / Latitude',
+    nameTextStyle: { color: C.dim, fontSize: 10 },
+    axisLine: { lineStyle: { color: 'rgba(130,175,110,0.18)' } },
+    axisTick: { show: false },
+    splitLine: { lineStyle: { color: 'rgba(130,175,110,0.05)' } },
+    axisLabel: { color: C.dim, fontSize: 9 },
+  },
+  series: [
+    {
+      name: '巡检轨迹', type: 'lines', coordinateSystem: 'cartesian2d', polyline: false,
+      lineStyle: { color: C.green, width: 1.5, opacity: 0.6 },
+      effect: { show: true, period: 3, trailLength: 0.35, symbol: 'arrow', symbolSize: 5, color: C.green },
+      data: [],
+    },
+    {
+      name: '无人机当前位置', type: 'scatter', symbol: 'diamond', symbolSize: 16,
+      itemStyle: { color: C.amber, shadowBlur: 10, shadowColor: C.amber }, data: [],
+    },
+    {
+      name: '航点', type: 'scatter', symbol: 'circle', symbolSize: 2.5,
+      itemStyle: { color: 'rgba(130,180,100,0.35)' }, data: [],
+    },
+    {
+      name: '乡村地标', type: 'scatter', symbol: 'pin', symbolSize: 18,
+      itemStyle: { color: C.gold },
+      label: { show: true, formatter: '{@[2]}', fontSize: 8, color: C.gold,
+        offset: [0, -12], fontFamily: 'Microsoft YaHei' },
+      data: [],
+    },
+  ],
+});
+
+// ══════════════════════════════════════════════════════════════════════
+//  ECHARTS: Convergence
+// ══════════════════════════════════════════════════════════════════════
+const convChart = echarts.init(document.getElementById('convergence-chart'));
+convChart.setOption({
+  backgroundColor: 'transparent',
+  tooltip: {
+    trigger: 'axis',
+    backgroundColor: 'rgba(255,255,255,0.96)',
+    borderColor: 'rgba(76,175,80,0.35)',
+    textStyle: { color: '#2d3a2d', fontSize: 11 },
+    formatter: function(params) {
+      let h = '<strong>'+params[0].axisValue+'</strong><br/>';
+      params.forEach(function(p) { h += p.marker+' '+p.seriesName+': <strong>'+p.value+'</strong><br/>'; });
+      return h;
+    },
+  },
+  grid: { left: 52, right: 52, top: 28, bottom: 32 },
+  legend: {
+    data: ['通信速率 (Mbps)', '感知精度 (m)'],
+    textStyle: { color: C.dim, fontSize: 9 }, top: 0,
+  },
+  xAxis: {
+    type: 'category', data: [],
+    axisLine: { lineStyle: { color: 'rgba(130,175,110,0.18)' } },
+    axisTick: { show: false }, splitLine: { show: false },
+    axisLabel: { color: C.dim, fontSize: 9 },
+    name: '时间步 / Time Step', nameTextStyle: { color: C.dim, fontSize: 10 },
+  },
+  yAxis: [
+    {
+      type: 'value', name: 'Mbps',
+      nameTextStyle: { color: C.sky, fontSize: 10 },
+      axisLine: { lineStyle: { color: 'rgba(90,160,200,0.3)' } },
+      axisLabel: { color: C.sky, fontSize: 9 },
+      splitLine: { lineStyle: { color: 'rgba(130,175,110,0.05)' } },
+    },
+    {
+      type: 'value', name: 'm',
+      nameTextStyle: { color: C.amber, fontSize: 10 },
+      axisLine: { lineStyle: { color: 'rgba(230,148,58,0.3)' } },
+      axisLabel: { color: C.amber, fontSize: 9 }, splitLine: { show: false },
+    },
+  ],
+  series: [
+    {
+      name: '通信速率 (Mbps)', type: 'line', smooth: true, yAxisIndex: 0,
+      data: [], lineStyle: { color: C.sky, width: 2 },
+      itemStyle: { color: C.sky }, symbol: 'none',
+      areaStyle: { color: new echarts.graphic.LinearGradient(0,0,0,1,[
+        {offset:0,color:'rgba(90,160,200,0.18)'},{offset:1,color:'rgba(90,160,200,0.01)'}
+      ])},
+    },
+    {
+      name: '感知精度 (m)', type: 'line', smooth: true, yAxisIndex: 1,
+      data: [], lineStyle: { color: C.amber, width: 2 },
+      itemStyle: { color: C.amber }, symbol: 'none',
+      areaStyle: { color: new echarts.graphic.LinearGradient(0,0,0,1,[
+        {offset:0,color:'rgba(230,148,58,0.18)'},{offset:1,color:'rgba(230,148,58,0.01)'}
+      ])},
+    },
+  ],
+});
+
+// ══════════════════════════════════════════════════════════════════════
+//  ECHARTS: Battery Gauge
+// ══════════════════════════════════════════════════════════════════════
+const gaugeBattery = echarts.init(document.getElementById('gauge-battery'));
+gaugeBattery.setOption({
+  series: [{
+    type: 'gauge', startAngle: 210, endAngle: -30, min: 0, max: 100,
+    radius: '85%', center: ['50%', '58%'],
+    axisLine: { show: true, lineStyle: { width: 7,
+      color: [[0.2, '#d9534f'],[0.5, C.amber],[1, C.green]] }},
+    axisTick: { show: false }, splitLine: { show: false }, axisLabel: { show: false },
+    pointer: { length: '58%', width: 3, color: '#555' },
+    detail: { formatter: '{value}%', fontSize: 13, fontWeight: 'bold', color: '#2d3a2d',
+      fontFamily: 'Orbitron', offsetCenter: [0, '68%'] },
+    title: { offsetCenter: [0, '90%'], fontSize: 8, color: '#7a907a' },
+    data: [{ value: 85, name: '电池电量' }],
+  }],
+});
+
+// ══════════════════════════════════════════════════════════════════════
+//  ECHARTS: Altitude Gauge
+// ══════════════════════════════════════════════════════════════════════
+const gaugeAltitude = echarts.init(document.getElementById('gauge-altitude'));
+gaugeAltitude.setOption({
+  series: [{
+    type: 'gauge', startAngle: 210, endAngle: -30, min: 0, max: 150,
+    radius: '85%', center: ['50%', '58%'],
+    axisLine: { show: true, lineStyle: { width: 7,
+      color: [[0.33, C.sky],[0.66, C.green],[1, C.amber]] }},
+    axisTick: { show: false }, splitLine: { show: false }, axisLabel: { show: false },
+    pointer: { length: '58%', width: 3, color: '#555' },
+    detail: { formatter: '{value}m', fontSize: 13, fontWeight: 'bold', color: '#2d3a2d',
+      fontFamily: 'Orbitron', offsetCenter: [0, '68%'] },
+    title: { offsetCenter: [0, '90%'], fontSize: 8, color: '#7a907a' },
+    data: [{ value: 85, name: '飞行高度' }],
+  }],
+});
+
+// ══════════════════════════════════════════════════════════════════════
+//  DATA FETCH & RENDER
+// ══════════════════════════════════════════════════════════════════════
+const BADGE_MAP = { safe: '安全', warning: '预警', info: '提示' };
+
+const LANDMARK_ICONS = {
+  tower: '⚡', pump: '💧', greenhouse: '🌱', granary: '🏭', solar: '☀', pond: '🐟', field: '🌾',
+};
+
+async function fetchData() {
+  const params = new URLSearchParams({
+    mode: currentMode,
+    emergency_return: emergencyReturn ? '1' : '0',
+    comm_weight: commWeight,
+    sensing_weight: sensingWeight,
+  });
+  try {
+    const resp = await fetch('/api/data?' + params.toString());
+    const data = await resp.json();
+    const tel = data.telemetry;
+
+    // ── Trajectory + Landmarks ──
+    const path = data.trajectory;
+    const lineData = path.map((p, i, arr) => {
+      if (i === 0) return null;
+      return { coords: [[arr[i-1].x, arr[i-1].y], [p.x, p.y]] };
+    }).filter(Boolean);
+    const lmData = (data.landmarks || []).map(function(l) {
+      return [l.x, l.y, LANDMARK_ICONS[l.icon]+' '+l.name];
+    });
+    trajChart.setOption({
+      series: [
+        { data: lineData },
+        { data: [[path[path.length-1].x, path[path.length-1].y]] },
+        { data: path.map(function(p) { return [p.x, p.y]; }) },
+        { data: lmData },
+      ],
+    });
+
+    // ── Convergence ──
+    if (!emergencyReturn) {
+      convChart.setOption({
+        xAxis: { data: data.history.map(function(h) { return 'T'+h.t; }) },
+        series: [
+          { data: data.history.map(function(h) { return h.comm; }) },
+          { data: data.history.map(function(h) { return h.sensing; }) },
+        ],
+      });
+    }
+
+    // ── Gauges ──
+    gaugeBattery.setOption({ series: [{ data: [{ value: tel.battery, name: '电池电量' }] }] });
+    gaugeAltitude.setOption({ series: [{ data: [{ value: tel.altitude, name: '飞行高度' }] }] });
+
+    // ── Environment Cards ──
+    document.getElementById('env-speed').textContent = tel.speed;
+    document.getElementById('env-wind').textContent = tel.wind;
+    document.getElementById('env-temp').textContent = tel.temperature;
+    document.getElementById('env-humid').textContent = tel.humidity;
+    document.getElementById('env-ndvi').textContent = tel.ndvi;
+    document.getElementById('env-cover').textContent = tel.coverage;
+
+    // ── Season ──
+    if (data.season) {
+      document.getElementById('season-text').textContent = data.season.name + ' · ' + data.season.crop;
+    }
+
+    // ── Soil Sensors ──
+    var soilH = '';
+    var soil = data.soil_sensors || {};
+    for (var zone in soil) {
+      var s = soil[zone];
+      soilH += '<div class="soil-row"><span class="soil-zone">'+zone+'</span><span class="soil-data">'
+        + '<span>湿度 <span class="soil-val">'+s.moisture+'%</span></span>'
+        + '<span>pH <span class="soil-val">'+s.ph+'</span></span>'
+        + '<span>地温 <span class="soil-val">'+s.temp+'°C</span></span>'
+        + '</span></div>';
+    }
+    document.getElementById('soil-strip').innerHTML = soilH;
+
+    // ── Facilities ──
+    var fac = data.facilities || {};
+    var pump = fac.irrigation_pump || {};
+    var solar = fac.solar_plant || {};
+    var gh = fac.greenhouse || {};
+    var pumpDot = pump.status === 'running' ? 'running' : 'standby';
+    var pumpLabel = pump.status === 'running' ? '运行中 '+pump.flow_rate+' m³/s' : '待机';
+    var facH = ''
+      + '<div class="facility-item"><span class="facility-dot '+pumpDot+'"></span><span class="facility-name">灌溉泵站</span><span class="facility-val">'+pumpLabel+'</span></div>'
+      + '<div class="facility-item"><span class="facility-dot running"></span><span class="facility-name">光伏电站</span><span class="facility-val">'+solar.power+' kW | 效率 '+solar.efficiency+'%</span></div>'
+      + '<div class="facility-item"><span class="facility-dot running"></span><span class="facility-name">温室大棚</span><span class="facility-val">CO₂ '+gh.co2+' ppm | '+gh.light+' lux</span></div>';
+    document.getElementById('facility-row').innerHTML = facH;
+
+    // ── Alerts + Stats ──
+    var countW = 0, countI = 0, countS = 0, countR = 0;
+    var container = document.getElementById('alert-container');
+    container.innerHTML = data.alerts.map(function(a) {
+      var key = a.id + '|' + a.message;
+      var isResolved = resolvedAlerts[key];
+      if (isResolved) countR++;
+      else if (a.level === 'warning') countW++;
+      else if (a.level === 'info') countI++;
+      else countS++;
+      var level = isResolved ? 'resolved' : a.level;
+      var badge = isResolved ? '已处理' : (BADGE_MAP[a.level] || a.level);
+      return '<div class="alert-item '+level+'" data-alert-id="'+a.id+'" data-alert-msg="'+a.message.replace(/"/g,'&quot;')+'" data-alert-level="'+a.level+'" data-alert-confidence="'+a.confidence+'" data-alert-detail="'+a.detail.replace(/"/g,'&quot;')+'" data-alert-action="'+a.action.replace(/"/g,'&quot;')+'" onclick="openModal(this)">'
+        + '<span class="alert-badge">'+badge+'</span>'
+        + '<span>'+a.message+'</span></div>';
+    }).join('');
+    document.getElementById('stat-warning').textContent = countW;
+    document.getElementById('stat-info').textContent = countI;
+    document.getElementById('stat-safe').textContent = countS;
+    document.getElementById('stat-resolved').textContent = countR;
+
+    // ── Status Bar ──
+    document.getElementById('sys-time').textContent = 'SYSTEM TIME: ' + new Date().toLocaleTimeString('zh-CN', { hour12: false });
+    document.getElementById('sys-mode').textContent = 'MODE: ' + (currentMode === 'agriculture' ? 'AGRICULTURE' : 'INFRASTRUCTURE');
+    if (emergencyReturn) {
+      document.getElementById('return-status').textContent = '⚠ 无人机正在紧急返航...';
+    }
+  } catch (e) {
+    console.error('Fetch error:', e);
+  }
+}
+
+// ══════════════════════════════════════════════════════════════════════
+//  MODAL
+// ══════════════════════════════════════════════════════════════════════
+function openModal(el) {
+  var msg = el.getAttribute('data-alert-msg');
+  var level = el.getAttribute('data-alert-level');
+  var confidence = el.getAttribute('data-alert-confidence');
+  var detail = el.getAttribute('data-alert-detail');
+  var action = el.getAttribute('data-alert-action');
+  var alertId = el.getAttribute('data-alert-id');
+  currentModalAlertId = alertId;
+  currentModalMessage = msg;
+  var key = alertId + '|' + msg;
+  var isResolved = resolvedAlerts[key];
+  var levelColor = level === 'warning' ? C.amber : level === 'info' ? C.sky : C.greenDark;
+  document.getElementById('modal-title').textContent = (isResolved ? '[已处理] ' : '') + '事件诊断详情 / Event Diagnostics';
+  document.getElementById('modal-body').innerHTML =
+    '<div class="diag-row"><span class="diag-label">事件等级</span><span class="diag-value" style="color:'+levelColor+'">'+(BADGE_MAP[level]||level)+'</span></div>'
+    + '<div class="diag-row"><span class="diag-label">事件描述</span><span class="diag-value">'+msg+'</span></div>'
+    + '<div class="diag-row"><span class="diag-label">感知置信度</span><span class="diag-value highlight">'+confidence+'%</span></div>'
+    + '<div class="diag-row"><span class="diag-label">处理状态</span><span class="diag-value" style="color:'+(isResolved?C.greenDark:C.amber)+'">'+(isResolved?'已处理 ✓':'待处理')+'</span></div>'
+    + '<div class="diag-text"><strong style="color:'+C.greenDark+';">诊断详情：</strong>'+detail+'</div>'
+    + '<div class="diag-text" style="margin-top:8px;border-left-color:rgba(230,136,32,0.3);"><strong style="color:'+C.amber+';">动态建议：</strong>'+action+'</div>';
+  var rBtn = document.getElementById('btn-resolve-alert');
+  if (isResolved) {
+    rBtn.textContent = '已处理 ✓'; rBtn.style.opacity = '0.5'; rBtn.style.pointerEvents = 'none';
+  } else {
+    rBtn.textContent = '标记为已处理'; rBtn.style.opacity = '1'; rBtn.style.pointerEvents = 'auto';
+  }
+  document.getElementById('modal-overlay').style.display = 'flex';
+}
+function closeModal() {
+  document.getElementById('modal-overlay').style.display = 'none';
+  currentModalAlertId = null; currentModalMessage = '';
+}
+function resolveAlert() {
+  if (!currentModalAlertId || !currentModalMessage) return;
+  resolvedAlerts[currentModalAlertId + '|' + currentModalMessage] = true;
+  closeModal();
+  document.querySelectorAll('.alert-item').forEach(function(el) {
+    var k = el.getAttribute('data-alert-id') + '|' + el.getAttribute('data-alert-msg');
+    if (resolvedAlerts[k]) {
+      el.classList.add('resolved'); el.classList.remove('warning','info','safe');
+      var b = el.querySelector('.alert-badge'); if (b) b.textContent = '已处理';
+    }
+  });
+}
+document.getElementById('modal-overlay').addEventListener('click', function(e) {
+  if (e.target === this) closeModal();
+});
+
+// ══════════════════════════════════════════════════════════════════════
+//  CONTROLS
+// ══════════════════════════════════════════════════════════════════════
+document.getElementById('mode-select').addEventListener('change', function() {
+  currentMode = this.value;
+  var ind = document.getElementById('mode-indicator');
+  if (currentMode === 'infrastructure') {
+    ind.textContent = '当前: 乡村基建安全排查'; ind.classList.add('infra');
+  } else {
+    ind.textContent = '当前: 农情精细化监测'; ind.classList.remove('infra');
+  }
+});
+document.getElementById('comm-weight').addEventListener('input', function() {
+  commWeight = parseFloat(this.value);
+  document.getElementById('comm-weight-val').textContent = commWeight.toFixed(2);
+});
+document.getElementById('sensing-weight').addEventListener('input', function() {
+  sensingWeight = parseFloat(this.value);
+  document.getElementById('sensing-weight-val').textContent = sensingWeight.toFixed(2);
+});
+function toggleEmergency() {
+  emergencyReturn = !emergencyReturn;
+  var bE = document.getElementById('btn-emergency'), bR = document.getElementById('btn-resume');
+  var st = document.getElementById('return-status');
+  if (emergencyReturn) {
+    bE.textContent = '⏳ 返航中...'; bE.classList.add('active');
+    bR.style.display = 'block'; st.textContent = '⚠ 无人机正在紧急返航...';
+  } else {
+    bE.textContent = '⚠ 一键紧急返航'; bE.classList.remove('active');
+    bR.style.display = 'none'; st.textContent = '';
+  }
+}
+function resumeNormal() {
+  emergencyReturn = false;
+  document.getElementById('btn-emergency').textContent = '⚠ 一键紧急返航';
+  document.getElementById('btn-emergency').classList.remove('active');
+  document.getElementById('btn-resume').style.display = 'none';
+  var st = document.getElementById('return-status');
+  st.textContent = '✓ 已恢复正常巡检';
+  setTimeout(function() { if (!emergencyReturn) st.textContent = ''; }, 3000);
+}
+
+// ══════════════════════════════════════════════════════════════════════
+//  STARTUP
+// ══════════════════════════════════════════════════════════════════════
+fetchData();
+setInterval(fetchData, 2000);
+window.addEventListener('resize', function() {
+  trajChart.resize(); convChart.resize();
+  gaugeBattery.resize(); gaugeAltitude.resize();
+});
+</script>
+</body>
+</html>
